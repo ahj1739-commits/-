@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>점심 투표</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 500px;
+            margin: 0 auto;
+        }
+        h1 {
+            color: white;
+            text-align: center;
+            margin-bottom: 10px;
+            font-size: 2rem;
+        }
+        .date {
+            color: rgba(255,255,255,0.8);
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .vote-card {
+            background: white;
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 16px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+        }
+        .option {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px;
+            margin: 10px 0;
+            background: #f8f9fa;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s;
+            border: 2px solid transparent;
+        }
+        .option:hover {
+            background: #e9ecef;
+        }
+        .option.selected {
+            border-color: #667eea;
+            background: #f0f1ff;
+        }
+        .option-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .option-icon {
+            font-size: 1.8rem;
+        }
+        .option-name {
+            font-weight: 600;
+            color: #333;
+        }
+        .vote-count {
+            background: #667eea;
+            color: white;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-weight: bold;
+            min-width: 45px;
+            text-align: center;
+        }
+        .progress-bar {
+            height: 6px;
+            background: #e9ecef;
+            border-radius: 3px;
+            margin-top: 8px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            border-radius: 3px;
+            transition: width 0.5s ease;
+        }
+        .name-input {
+            width: 100%;
+            padding: 14px;
+            border: 2px solid #e9ecef;
+            border-radius: 10px;
+            font-size: 1rem;
+            margin-bottom: 16px;
+            transition: border-color 0.3s;
+        }
+        .name-input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        .submit-btn {
+            width: 100%;
+            padding: 16px;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .submit-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+        .submit-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        .voters-list {
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid #e9ecef;
+        }
+        .voters-title {
+            font-weight: 600;
+            color: #666;
+            margin-bottom: 10px;
+        }
+        .voter-tag {
+            display: inline-block;
+            background: #f0f1ff;
+            color: #667eea;
+            padding: 4px 10px;
+            border-radius: 15px;
+            font-size: 0.85rem;
+            margin: 3px;
+        }
+        .reset-btn {
+            display: block;
+            margin: 20px auto;
+            padding: 10px 20px;
+            background: rgba(255,255,255,0.2);
+            color: white;
+            border: 1px solid rgba(255,255,255,0.3);
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.9rem;
+        }
+        .reset-btn:hover {
+            background: rgba(255,255,255,0.3);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🍽️ 오늘 점심 투표</h1>
+        <p class="date" id="today-date"></p>
+        
+        <div class="vote-card">
+            <input type="text" class="name-input" id="voter-name" placeholder="이름을 입력하세요">
+            
+            <div id="options-container"></div>
+            
+            <button class="submit-btn" id="submit-btn" onclick="submitVote()">투표하기</button>
+            
+            <div class="voters-list" id="voters-list"></div>
+        </div>
+        
+        <button class="reset-btn" onclick="resetVotes()">🔄 투표 초기화 (새로운 날)</button>
+    </div>
+
+    <script>
+        const OPTIONS = [
+            { id: 'dosirak', name: '도시락', icon: '🍱' },
+            { id: 'restaurant', name: '식당', icon: '🍜' },
+            { id: 'delivery', name: '배달', icon: '🛵' },
+            { id: 'skip', name: '안 먹음', icon: '🙅' }
+        ];
+
+        let votes = {};
+        let selectedOption = null;
+
+        function init() {
+            const today = new Date();
+            const dateStr = today.toLocaleDateString('ko-KR', { 
+                year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' 
+            });
+            document.getElementById('today-date').textContent = dateStr;
+
+            const storageKey = getStorageKey();
+            const saved = localStorage.getItem(storageKey);
+            if (saved) {
+                votes = JSON.parse(saved);
+            } else {
+                OPTIONS.forEach(opt => votes[opt.id] = []);
+            }
+
+            renderOptions();
+            renderVotersList();
+        }
+
+        function getStorageKey() {
+            const today = new Date();
+            return `lunch-vote-${today.getFullYear()}-${today.getMonth()+1}-${today.getDate()}`;
+        }
+
+        function renderOptions() {
+            const container = document.getElementById('options-container');
+            const totalVotes = Object.values(votes).flat().length;
+            
+            container.innerHTML = OPTIONS.map(opt => {
+                const count = votes[opt.id]?.length || 0;
+                const percent = totalVotes > 0 ? (count / totalVotes * 100) : 0;
+                
+                return `
+                    <div class="option ${selectedOption === opt.id ? 'selected' : ''}" 
+                         onclick="selectOption('${opt.id}')">
+                        <div class="option-left">
+                            <span class="option-icon">${opt.icon}</span>
+                            <span class="option-name">${opt.name}</span>
+                        </div>
+                        <span class="vote-count">${count}</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" style="width: ${percent}%"></div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function selectOption(optionId) {
+            selectedOption = optionId;
+            renderOptions();
+        }
+
+        function submitVote() {
+            const name = document.getElementById('voter-name').value.trim();
+            
+            if (!name) {
+                alert('이름을 입력해주세요!');
+                return;
+            }
+            if (!selectedOption) {
+                alert('옵션을 선택해주세요!');
+                return;
+            }
+
+            // 기존 투표 제거 (중복 방지)
+            OPTIONS.forEach(opt => {
+                votes[opt.id] = votes[opt.id].filter(v => v !== name);
+            });
+
+            // 새 투표 추가
+            votes[selectedOption].push(name);
+            
+            // 저장
+            localStorage.setItem(getStorageKey(), JSON.stringify(votes));
+            
+            // 초기화
+            document.getElementById('voter-name').value = '';
+            selectedOption = null;
+            
+            renderOptions();
+            renderVotersList();
+        }
+
+        function renderVotersList() {
+            const container = document.getElementById('voters-list');
+            const allVoters = Object.values(votes).flat();
+            
+            if (allVoters.length === 0) {
+                container.innerHTML = '<p style="color:#999; text-align:center;">아직 투표가 없습니다</p>';
+                return;
+            }
+
+            let html = '';
+            OPTIONS.forEach(opt => {
+                if (votes[opt.id]?.length > 0) {
+                    html += `<div class="voters-title">${opt.icon} ${opt.name}</div>`;
+                    html += votes[opt.id].map(name => 
+                        `<span class="voter-tag">${name}</span>`
+                    ).join('');
+                }
+            });
+            container.innerHTML = html;
+        }
+
+        function resetVotes() {
+            if (confirm('정말 초기화하시겠습니까?')) {
+                OPTIONS.forEach(opt => votes[opt.id] = []);
+                localStorage.setItem(getStorageKey(), JSON.stringify(votes));
+                selectedOption = null;
+                renderOptions();
+                renderVotersList();
+            }
+        }
+
+        init();
+    </script>
+</body>
+</html>
